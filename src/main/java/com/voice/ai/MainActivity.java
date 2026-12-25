@@ -23,6 +23,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     boolean ready, busy, visible;
     int quiet, asked;
     boolean hearing;
+    String lastError;
     final Handler timer = new Handler(Looper.getMainLooper());
     final Runnable again = this::listen;
 
@@ -75,7 +76,7 @@ public class MainActivity extends Activity implements RecognitionListener {
     void listen() {
         if (!ready || busy || hearing || !visible || key().isEmpty()) return;
         hearing = true;
-        status.setText("Sun rahi hoon...");
+        status.setText(lastError == null ? "Sun rahi hoon..." : "Sun rahi hoon... (" + lastError + ")");
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
@@ -96,10 +97,11 @@ public class MainActivity extends Activity implements RecognitionListener {
         new Thread(() -> {
             String answer, problem = null;
             try { answer = askAI(said); }
-            catch (Exception e) { problem = e.getMessage(); answer = "Maaf kijiye, jawab nahi mil paya. Internet aur API key check karein."; }
+            catch (Exception e) { problem = e.getMessage(); answer = "Maaf karna babu, jawab nahi mil paya. " + (problem != null && problem.startsWith("Error code") ? problem : "Internet check karo."); }
             String a = answer, err = problem;
             runOnUiThread(() -> {
                 if (!visible) { busy = false; return; }
+                lastError = err;
                 status.setText(err == null ? "Bol rahi hoon..." : err);
                 mouth.speak(a, TextToSpeech.QUEUE_FLUSH, null, "a");
             });
@@ -116,7 +118,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         JSONObject body = new JSONObject()
             .put("system_instruction", part("Tumhara naam Maya hai. Tum user ki AI girlfriend ho. Use pyar se babu ya baby bulao, caring aur masti bhare andaaz mein Hinglish jaisi aasaan Hindi Devanagari mein baat karo. Baatcheet saaf-suthri rakho. 2-3 chhote vakya, bina emoji ya markdown. Agar message bracket mein bole ki user chup hai, to pyar se haal poochho ya koi nayi kaam ki cheez sikhao. Use dosto ya parivaar se door mat karo aur jaane par rokna mat."))
             .put("contents", history);
-        String[] models = {"gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite"};
+        String[] models = {"gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.8-flash"};
         HttpURLConnection c = null;
         try {
             int code = 0;
@@ -129,8 +131,8 @@ public class MainActivity extends Activity implements RecognitionListener {
                 c.setDoOutput(true);
                 try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes("UTF-8")); }
                 code = c.getResponseCode();
-                if (code != 500 && code != 503 && code != 429) break;
-                Thread.sleep(1500);
+                if (code != 404 && code != 500 && code != 503 && code != 429) break;
+                Thread.sleep(500);
             }
             if (code != 200) throw new Exception("Error code " + code);
             String res;

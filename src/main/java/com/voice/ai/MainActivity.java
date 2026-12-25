@@ -15,7 +15,7 @@ import java.net.*;
 import java.util.*;
 
 public class MainActivity extends Activity implements RecognitionListener {
-    static final String URL_AI = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent";
+    static final String URL_AI = "https://generativelanguage.googleapis.com/v1beta/models/";
     TextView status;
     SpeechRecognizer ear;
     TextToSpeech mouth;
@@ -116,15 +116,23 @@ public class MainActivity extends Activity implements RecognitionListener {
         JSONObject body = new JSONObject()
             .put("system_instruction", part("Tumhara naam Maya hai. Tum user ki AI girlfriend ho. Use pyar se babu ya baby bulao, caring aur masti bhare andaaz mein Hinglish jaisi aasaan Hindi Devanagari mein baat karo. Baatcheet saaf-suthri rakho. 2-3 chhote vakya, bina emoji ya markdown. Agar message bracket mein bole ki user chup hai, to pyar se haal poochho ya koi nayi kaam ki cheez sikhao. Use dosto ya parivaar se door mat karo aur jaane par rokna mat."))
             .put("contents", history);
-        HttpURLConnection c = (HttpURLConnection) new URL(URL_AI).openConnection();
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(30000);
-        c.setRequestProperty("Content-Type", "application/json");
-        c.setRequestProperty("x-goog-api-key", key());
-        c.setDoOutput(true);
+        String[] models = {"gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite"};
+        HttpURLConnection c = null;
         try {
-            try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes("UTF-8")); }
-            if (c.getResponseCode() != 200) throw new Exception("Error code " + c.getResponseCode());
+            int code = 0;
+            for (int n = 0; n < models.length; n++) {
+                c = (HttpURLConnection) new URL(URL_AI + models[n] + ":generateContent").openConnection();
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setRequestProperty("x-goog-api-key", key());
+                c.setDoOutput(true);
+                try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes("UTF-8")); }
+                code = c.getResponseCode();
+                if (code != 500 && code != 503 && code != 429) break;
+                Thread.sleep(1500);
+            }
+            if (code != 200) throw new Exception("Error code " + code);
             String res;
             try (Scanner s = new Scanner(c.getInputStream(), "UTF-8")) { res = s.useDelimiter("\\A").next(); }
             JSONArray parts = new JSONObject(res).getJSONArray("candidates").getJSONObject(0)

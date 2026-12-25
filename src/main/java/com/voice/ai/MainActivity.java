@@ -94,13 +94,13 @@ public class MainActivity extends Activity implements RecognitionListener {
         busy = true;
         status.setText("Soch rahi hoon...");
         new Thread(() -> {
-            String answer;
+            String answer, problem = null;
             try { answer = askAI(said); }
-            catch (Exception e) { answer = "Maaf kijiye, jawab nahi mil paya. Internet aur API key check karein."; }
-            String a = answer;
+            catch (Exception e) { problem = e.getMessage(); answer = "Maaf kijiye, jawab nahi mil paya. Internet aur API key check karein."; }
+            String a = answer, err = problem;
             runOnUiThread(() -> {
                 if (!visible) { busy = false; return; }
-                status.setText("Bol rahi hoon...");
+                status.setText(err == null ? "Bol rahi hoon..." : err);
                 mouth.speak(a, TextToSpeech.QUEUE_FLUSH, null, "a");
             });
         }).start();
@@ -124,6 +124,7 @@ public class MainActivity extends Activity implements RecognitionListener {
         c.setDoOutput(true);
         try {
             try (OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes("UTF-8")); }
+            if (c.getResponseCode() != 200) throw new Exception("Error code " + c.getResponseCode());
             String res;
             try (Scanner s = new Scanner(c.getInputStream(), "UTF-8")) { res = s.useDelimiter("\\A").next(); }
             JSONArray parts = new JSONObject(res).getJSONArray("candidates").getJSONObject(0)

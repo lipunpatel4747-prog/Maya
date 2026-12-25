@@ -45,8 +45,8 @@ public class MainActivity extends Activity implements RecognitionListener {
         mouth = new TextToSpeech(this, s -> {
             if (s != TextToSpeech.SUCCESS) { status.setText("Voice engine nahi mila"); return; }
             mouth.setLanguage(new Locale("hi", "IN"));
-            mouth.setPitch(1.1f);
-            mouth.setSpeechRate(0.95f);
+            mouth.setPitch(1.15f);
+            mouth.setSpeechRate(0.85f);
             mouth.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 public void onStart(String id) {}
                 public void onDone(String id) { done(); }
